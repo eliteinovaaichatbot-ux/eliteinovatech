@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-navy-950: #101d3d;
   --color-navy-900: #182a52;
   --color-brand-cyan: #3ec8ff;
@@ -11,6 +11,89 @@
 
 html, body { background: var(--color-navy-950); }
 body { font-family: var(--font-sans); color: white; }
+
+.hero {
+  isolation: isolate;
+}
+
+.hero-visual {
+  z-index: -1;
+  background: #101d3d;
+}
+
+.hero-visual__image {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  filter: saturate(0.88);
+  opacity: 0.68;
+}
+
+.hero-visual::before {
+  position: absolute;
+  inset: -15%;
+  background:
+    radial-gradient(ellipse at 72% 45%, rgba(62, 200, 255, 0.16), transparent 35%),
+    radial-gradient(ellipse at 88% 72%, rgba(168, 85, 247, 0.15), transparent 32%);
+  content: "";
+  animation: hero-glow-drift 20s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.hero-visual__mesh {
+  background-image:
+    radial-gradient(circle at center, rgba(91, 190, 255, 0.7) 1px, transparent 1.5px),
+    linear-gradient(rgba(62, 200, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(62, 200, 255, 0.07) 1px, transparent 1px);
+  background-position: 0 0, center center, center center;
+  background-size: 46px 46px, 72px 72px, 72px 72px;
+  mask-image: radial-gradient(ellipse at 76% 48%, black 0%, transparent 62%);
+  opacity: 0.42;
+  transform: scale(1.04);
+  animation: hero-mesh-drift 36s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.hero-visual__overlay {
+  background: linear-gradient(
+    90deg,
+    rgba(10, 18, 40, 0.6) 0%,
+    rgba(10, 18, 40, 0.48) 42%,
+    rgba(10, 18, 40, 0.2) 70%,
+    rgba(10, 18, 40, 0.04) 100%
+  );
+}
+
+@media (max-width: 640px) {
+  .hero-visual__overlay {
+    background: linear-gradient(
+      90deg,
+      rgba(10, 18, 40, 0.6) 0%,
+      rgba(10, 18, 40, 0.48) 72%,
+      rgba(10, 18, 40, 0.36) 100%
+    );
+  }
+
+  .hero-visual__mesh {
+    opacity: 0.25;
+  }
+}
+
+@keyframes hero-glow-drift {
+  from {
+    opacity: 0.65;
+    transform: translate3d(-1%, -1%, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(1%, 1%, 0) scale(1.03);
+  }
+}
+
+@keyframes hero-mesh-drift {
+  from { transform: translate3d(0, 0, 0) scale(1.04); }
+  to { transform: translate3d(12px, -10px, 0) scale(1.06); }
+}
 
 /* New Animations */
 @keyframes float {
@@ -131,6 +214,8 @@ body { font-family: var(--font-sans); color: white; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hero-visual::before,
+  .hero-visual__mesh,
   .site-atmosphere__globe,
   .site-atmosphere__orbit,
   .animate-float,

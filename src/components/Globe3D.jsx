@@ -8,8 +8,8 @@ import countriesTopology from "world-atlas/countries-110m.json";
 
 // Registers <threeGlobe /> as a usable R3F primitive. three-globe is a real
 // THREE.Group subclass (vasturiano/three-globe) built specifically for this
-// "spinning network globe" look — real country shapes, animated connection
-// arcs — so we lean on it instead of hand-rolling continents from scratch.
+// spinning globe look — real country shapes and hub markers — so we lean on
+// it instead of hand-rolling continents from scratch.
 extend({ ThreeGlobe });
 
 // Real country boundaries (110m = coarse/fast, plenty for a decorative hero
@@ -52,70 +52,6 @@ const HUBS = [
   { lat: 52.52, lng: 13.4 }, // Berlin
 ];
 
-// Deterministic PRNG (same reload = same look) for staggering arc timing —
-// a full mesh over every pair grows O(n²) and turns into visual spaghetti
-// once there are this many hubs, and connections that all pulse in lockstep
-// read as one repeated animation rather than a living network. Instead:
-// each hub links to its few nearest neighbors (regional clusters) plus a
-// handful of the longest-distance pairs (intercontinental backbone lines),
-// and every arc gets its own randomized dash speed/phase.
-function seededRandom(seed) {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-}
-const rand = seededRandom(7);
-
-function angularDistance(a, b) {
-  const toRad = (d) => (d * Math.PI) / 180;
-  const lat1 = toRad(a.lat);
-  const lat2 = toRad(b.lat);
-  const dLat = lat2 - lat1;
-  const dLng = toRad(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
-function buildArcPairs(hubs, { nearest = 3, longHaul = 5 } = {}) {
-  const key = (i, j) => (i < j ? `${i}-${j}` : `${j}-${i}`);
-  const pairs = new Map();
-
-  hubs.forEach((hub, i) => {
-    hubs
-      .map((other, j) => ({ j, d: i === j ? Infinity : angularDistance(hub, other) }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, nearest)
-      .forEach(({ j }) => pairs.set(key(i, j), [Math.min(i, j), Math.max(i, j)]));
-  });
-
-  const remaining = [];
-  for (let i = 0; i < hubs.length; i++) {
-    for (let j = i + 1; j < hubs.length; j++) {
-      if (!pairs.has(key(i, j))) remaining.push({ i, j, d: angularDistance(hubs[i], hubs[j]) });
-    }
-  }
-  remaining
-    .sort((a, b) => b.d - a.d)
-    .slice(0, longHaul)
-    .forEach(({ i, j }) => pairs.set(key(i, j), [i, j]));
-
-  return Array.from(pairs.values());
-}
-
-const ARC_PAIRS = buildArcPairs(HUBS);
-
-const ARCS_DATA = ARC_PAIRS.map(([a, b]) => ({
-  startLat: HUBS[a].lat,
-  startLng: HUBS[a].lng,
-  endLat: HUBS[b].lat,
-  endLng: HUBS[b].lng,
-  // Randomized per arc so they don't all animate in lockstep.
-  animateTime: 1200 + rand() * 1600,
-  initialGap: rand() * 2.2,
-}));
-
 const POINTS_DATA = HUBS.map((h) => ({ lat: h.lat, lng: h.lng }));
 
 // The world-space size we want the globe to render at, independent of
@@ -148,15 +84,6 @@ function GlobeMesh({ reduced, pointerRef }) {
     g.hexPolygonMargin(0.3);
     g.hexPolygonColor(() => "#4fd2ff");
     g.hexPolygonAltitude(0.006);
-
-    g.arcsData(ARCS_DATA);
-    g.arcColor(() => "#7fe0ff");
-    g.arcAltitude(0.28);
-    g.arcStroke(0.4);
-    g.arcDashLength(0.35);
-    g.arcDashGap(1.8);
-    g.arcDashInitialGap((d) => d.initialGap);
-    g.arcDashAnimateTime((d) => (reduced ? 0 : d.animateTime));
 
     g.pointsData(POINTS_DATA);
     g.pointColor(() => "#eaf6ff");
