@@ -3,6 +3,7 @@ import uiDesignImage from "../assets/UIUX-Redesign.jpg";
 import websiteImage from "../assets/Speed-Optimization.jpg";
 import mobileImage from "../assets/Mobile-Responsiveness.jpg";
 import { ArrowRight } from "lucide-react";
+import { TECHNOLOGIES } from "../content/technologies";
 
 const services = [
   {
@@ -26,24 +27,6 @@ const services = [
     image: mobileImage,
     imageAlt: "Mobile shopping experience displayed on a smartphone",
   },
-];
-
-const technologies = [
-  { name: "Node.js", slug: "nodedotjs", color: "339933" },
-  { name: "WordPress", slug: "wordpress", color: "21759B" },
-  { name: "React", slug: "react", color: "61DAFB" },
-  { name: "Shopify", slug: "shopify", color: "7AB55C" },
-  { name: "Python", slug: "python", color: "3776AB" },
-  { name: "PHP", slug: "php", color: "777BB4" },
-  { name: "MySQL", slug: "mysql", color: "4479A1" },
-  { name: "Java", slug: "openjdk", color: "ED8B00" },
-  { name: "JavaScript", slug: "javascript", color: "F7DF1E" },
-  { name: "Angular", slug: "angular", color: "DD0031" },
-  { name: "Azure", image: "/azure-icon.svg" },
-  { name: "Firebase", slug: "firebase", color: "FFCA28" },
-  { name: "Figma", slug: "figma", color: "F24E1E" },
-  { name: "Git", slug: "git", color: "F05032" },
-  { name: "Google Cloud", slug: "googlecloud", color: "4285F4" },
 ];
 
 export default function ServicesAndTechnologySection() {
@@ -163,9 +146,9 @@ export default function ServicesAndTechnologySection() {
         </header>
 
         <div className="mx-auto flex max-w-6xl flex-wrap justify-center gap-3 sm:gap-4">
-          {technologies.map((technology, index) => (
+          {TECHNOLOGIES.map((technology, index) => (
             <motion.div
-              key={technology.slug}
+              key={technology.key}
               initial={shouldReduceMotion ? false : { opacity: 0, y: 16, scale: 0.9 }}
               whileInView={
                 shouldReduceMotion
@@ -183,10 +166,7 @@ export default function ServicesAndTechnologySection() {
               title={technology.name}
             >
               <img
-                src={
-                  technology.image ||
-                  `https://cdn.simpleicons.org/${technology.slug}/${technology.color}`
-                }
+                src={technology.image}
                 alt={technology.name}
                 loading="lazy"
                 decoding="async"

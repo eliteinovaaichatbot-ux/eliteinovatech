@@ -2,6 +2,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Heart, Sparkles, Users } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import { MotionLink } from "../components/MotionLink";
+import teamPhoto from "../assets/Team-Collaboration.jpg";
+import { useDocumentMeta } from "../hooks/useDocumentMeta";
 
 const values = [
   {
@@ -23,6 +25,10 @@ const values = [
 
 export default function CareersPage() {
   const shouldReduceMotion = useReducedMotion();
+  useDocumentMeta(
+    "Careers at Eliteinova Tech Pvt Ltd",
+    "Join Eliteinova Tech — a small, close-knit team building custom web and mobile software in Chennai, India. See what we value and get in touch, even if nothing's open right now."
+  );
 
   return (
     <div className="pt-6 lg:pt-10">
@@ -31,6 +37,8 @@ export default function CareersPage() {
         title="Build your career"
         highlight="with us."
         description="We're a small team that cares about craft. If that sounds like you, we'd like to hear from you — even if nothing's open right now."
+        image={teamPhoto}
+        imageAlt="A team collaborating together in a modern office"
       />
 
       <div className="mx-auto max-w-[1400px] px-6 pb-16 lg:px-10">

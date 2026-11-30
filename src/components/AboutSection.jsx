@@ -1,7 +1,13 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, MessagesSquare, ShieldCheck, Users } from "lucide-react";
 import { MotionLink } from "./MotionLink";
 import image2 from "../assets/About-us.webp";
+
+const TRUST_POINTS = [
+  { label: "99.9% Uptime", icon: ShieldCheck },
+  { label: "Dedicated project team", icon: Users },
+  { label: "Free initial consultation", icon: MessagesSquare },
+];
 
 // `includeHeading` adds a visually-hidden <h1> — pass it only when this
 // component is the first thing on its own page; omit it when nested below a
@@ -24,7 +30,7 @@ export default function AboutSection({ includeHeading = false }) {
             duration: 0.75,
             ease: [0.22, 1, 0.36, 1],
           }}
-          className="group relative min-w-0 overflow-hidden rounded-2xl border border-white/10 shadow-2xl"
+          className="group relative min-w-0 overflow-hidden rounded-2xl border border-white/10 shadow-[0_24px_60px_-20px_rgba(62,200,255,0.2)]"
         >
           <motion.img
             src={image2}
@@ -68,6 +74,17 @@ export default function AboutSection({ includeHeading = false }) {
             real-world problems, streamlines operations, and creates lasting
             value.
           </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {TRUST_POINTS.map(({ label, icon: Icon }) => (
+              <span
+                key={label}
+                className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-white/75"
+              >
+                <Icon size={14} className="text-brand-cyan" />
+                {label}
+              </span>
+            ))}
+          </div>
           <MotionLink
             to="/about"
             whileHover={shouldReduceMotion ? undefined : { scale: 1.05 }}

@@ -1,8 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Canvas, extend, useFrame, useThree } from "@react-three/fiber";
 import ThreeGlobe from "three-globe";
 import { feature } from "topojson-client";
-import { polygonToCells } from "h3-js";
 import * as THREE from "three";
 import countriesTopology from "world-atlas/countries-110m.json";
 
@@ -14,24 +13,11 @@ extend({ ThreeGlobe });
 
 // Real country boundaries (110m = coarse/fast, plenty for a decorative hero
 // globe) — no texture image, no network request, just local topojson data.
-const ALL_COUNTRIES = feature(countriesTopology, countriesTopology.objects.countries).features;
-
-// three-globe's hex-polygon layer converts each country into H3 cells via
-// h3-js's polygonToCells — which throws on a small number of real-world
-// geometries (verified: North Korea's simplified 110m shape crashes it at
-// this resolution). Drop whatever fails instead of hardcoding a country
-// list, so this stays correct if the dataset or resolution ever changes.
-const HEX_RESOLUTION = 3;
-const COUNTRIES = ALL_COUNTRIES.filter(({ geometry: g }) => {
-  if (!g) return false;
-  try {
-    if (g.type === "Polygon") polygonToCells(g.coordinates, HEX_RESOLUTION, true);
-    else if (g.type === "MultiPolygon") g.coordinates.forEach((c) => polygonToCells(c, HEX_RESOLUTION, true));
-    return true;
-  } catch {
-    return false;
-  }
-});
+// Rendered as plain filled polygons (cap + stroke), not hex-binned — that
+// skips h3-js's per-country cell conversion entirely (the thing that both
+// crashed on one country's geometry and cost real startup time), and reads
+// as a cleaner "outlined landmass" instead of a dotted texture.
+const COUNTRIES = feature(countriesTopology, countriesTopology.objects.countries).features;
 
 const HUBS = [
   { lat: 40.7, lng: -74 }, // New York
@@ -128,64 +114,102 @@ const TARGET_RADIUS = 1.3;
 // replace it.
 const BASE_TILT = { x: 0.22, z: -0.05 };
 
-function GlobeMesh({ reduced, pointerRef }) {
+function GlobeMesh({ reduced, inView, pointerRef }) {
   const globeRef = useRef(null);
   const tiltRef = useRef(null);
   const spinRef = useRef(null);
   const invalidate = useThree((s) => s.invalidate);
 
-  useLayoutEffect(() => {
+  // Moving this from useLayoutEffect to useEffect (previous fix) only
+  // changed WHEN this starts — after first paint instead of before — not
+  // whether it blocks. Triangulating ~176 countries' polygons is still one
+  // long synchronous call; if it starts while something else is mid-
+  // animation (e.g. the navbar's pill sliding to the newly-active link), the
+  // main thread can't run that animation's frames until this finishes,
+  // which reads as the UI freezing with the pill stuck mid-slide. Scheduling
+  // the actual work for the browser's idle time (after pending animations
+  // get their frames) instead of running it the instant this effect fires
+  // fixes that without touching the navbar at all.
+  useEffect(() => {
     const g = globeRef.current;
     if (!g) return;
 
-    g.globeMaterial(new THREE.MeshPhongMaterial({ color: "#071225", transparent: true, opacity: 0.94 }));
-    g.showAtmosphere(true);
-    g.atmosphereColor("#3ec8ff");
-    g.atmosphereAltitude(0.2);
+    const run = () => {
+      g.globeMaterial(new THREE.MeshPhongMaterial({ color: "#071225", transparent: true, opacity: 0.94 }));
+      g.showAtmosphere(true);
+      g.atmosphereColor("#3ec8ff");
+      g.atmosphereAltitude(0.2);
 
-    g.hexPolygonsData(COUNTRIES);
-    g.hexPolygonResolution(HEX_RESOLUTION);
-    g.hexPolygonMargin(0.3);
-    g.hexPolygonColor(() => "#4fd2ff");
-    g.hexPolygonAltitude(0.006);
+      g.polygonsData(COUNTRIES);
+      g.polygonCapColor(() => "rgba(129, 224, 255, 0.45)");
+      g.polygonSideColor(() => "rgba(63, 180, 255, 0.2)");
+      g.polygonStrokeColor(() => "#eaf6ff");
+      g.polygonAltitude(0.006);
+      g.polygonsTransitionDuration(0);
 
-    g.arcsData(ARCS_DATA);
-    g.arcColor(() => "#7fe0ff");
-    g.arcAltitude(0.28);
-    g.arcStroke(0.4);
-    g.arcDashLength(0.35);
-    g.arcDashGap(1.8);
-    g.arcDashInitialGap((d) => d.initialGap);
-    g.arcDashAnimateTime((d) => (reduced ? 0 : d.animateTime));
+      g.arcsData(ARCS_DATA);
+      g.arcColor(() => "#7fe0ff");
+      g.arcAltitude(0.28);
+      g.arcStroke(0.4);
+      g.arcDashLength(0.35);
+      g.arcDashGap(1.8);
+      g.arcDashInitialGap((d) => d.initialGap);
+      g.arcDashAnimateTime((d) => (reduced ? 0 : d.animateTime));
 
-    g.pointsData(POINTS_DATA);
-    g.pointColor(() => "#eaf6ff");
-    g.pointAltitude(0.012);
-    g.pointRadius(0.32);
+      g.pointsData(POINTS_DATA);
+      g.pointColor(() => "#eaf6ff");
+      g.pointAltitude(0.012);
+      g.pointRadius(0.32);
 
-    if (reduced) g.pauseAnimation();
+      // three-globe doesn't expose a radius setter — measure what it built
+      // and scale the wrapping group to the size we actually want.
+      const builtRadius = typeof g.getGlobeRadius === "function" ? g.getGlobeRadius() : 100;
+      if (spinRef.current) spinRef.current.scale.setScalar(TARGET_RADIUS / builtRadius);
 
-    // three-globe doesn't expose a radius setter — measure what it built and
-    // scale the wrapping group to the size we actually want.
-    const builtRadius = typeof g.getGlobeRadius === "function" ? g.getGlobeRadius() : 100;
-    if (spinRef.current) spinRef.current.scale.setScalar(TARGET_RADIUS / builtRadius);
+      invalidate();
+    };
 
-    invalidate();
+    let idleId;
+    let timeoutId;
+    if (typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(run, { timeout: 500 });
+    } else {
+      timeoutId = setTimeout(run, 0);
+    }
 
     return () => {
+      if (idleId != null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+      if (timeoutId != null) clearTimeout(timeoutId);
       g.pauseAnimation?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced]);
 
+  // three-globe runs its OWN requestAnimationFrame loop internally (for arc
+  // dash/tween animation) independent of R3F's frameloop — Canvas going to
+  // "demand" alone doesn't stop it. Explicitly pause it (and the GPU/CPU
+  // work that comes with it) whenever the globe is reduced-motion or has
+  // scrolled out of view, instead of burning cycles no one can see.
+  useEffect(() => {
+    const g = globeRef.current;
+    if (!g) return;
+    if (reduced || !inView) {
+      g.pauseAnimation?.();
+    } else {
+      g.resumeAnimation?.();
+      invalidate();
+    }
+  }, [reduced, inView, invalidate]);
+
   useFrame((_, delta) => {
-    if (spinRef.current && !reduced) {
+    const active = !reduced && inView;
+    if (spinRef.current && active) {
       // ~45s per revolution — slow, but unmistakably spinning.
       spinRef.current.rotation.y += delta * 0.14;
     }
     if (tiltRef.current) {
-      const targetX = BASE_TILT.x + (reduced ? 0 : pointerRef.current.y * 0.12);
-      const targetZ = BASE_TILT.z + (reduced ? 0 : -pointerRef.current.x * 0.08);
+      const targetX = BASE_TILT.x + (active ? pointerRef.current.y * 0.12 : 0);
+      const targetZ = BASE_TILT.z + (active ? -pointerRef.current.x * 0.08 : 0);
       tiltRef.current.rotation.x += (targetX - tiltRef.current.rotation.x) * 0.04;
       tiltRef.current.rotation.z += (targetZ - tiltRef.current.rotation.z) * 0.04;
     }
@@ -202,8 +226,13 @@ function GlobeMesh({ reduced, pointerRef }) {
 
 export default function Globe3D({ reducedMotion = false, className = "" }) {
   const pointerRef = useRef({ x: 0, y: 0 });
+  const containerRef = useRef(null);
+  // Assume visible until proven otherwise — it's above the fold on mount,
+  // so there'd otherwise be a frame where nothing spins before the
+  // observer's first callback fires.
+  const [inView, setInView] = useState(true);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (reducedMotion) return;
     const handleMove = (e) => {
       pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
@@ -213,17 +242,33 @@ export default function Globe3D({ reducedMotion = false, className = "" }) {
     return () => window.removeEventListener("pointermove", handleMove);
   }, [reducedMotion]);
 
+  // Scrolled past the hero → stop rendering/rotating entirely. A
+  // continuously-animating WebGL scene the user can't even see is still
+  // eating a frame budget every other animation on the page (including the
+  // navbar) has to compete for.
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
+      rootMargin: "200px",
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const active = !reducedMotion && inView;
+
   return (
-    <div className={className} aria-hidden="true">
+    <div ref={containerRef} className={className} aria-hidden="true">
       <Canvas
-        dpr={[1, 2]}
+        dpr={[1, 1.5]}
         camera={{ position: [0, 0, 4.4], fov: 40 }}
         gl={{ antialias: true, alpha: true }}
-        frameloop={reducedMotion ? "demand" : "always"}
+        frameloop={active ? "always" : "demand"}
       >
         <ambientLight intensity={0.8} />
         <directionalLight position={[4, 3, 5]} intensity={1.3} color="#bfe6ff" />
-        <GlobeMesh reduced={reducedMotion} pointerRef={pointerRef} />
+        <GlobeMesh reduced={reducedMotion} inView={inView} pointerRef={pointerRef} />
       </Canvas>
     </div>
   );

@@ -3,11 +3,17 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Clock3, Mail, MapPin, Phone } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import { CONTACT_INFO } from "../content/siteInfo";
+import heroCity from "/hero-city.jpg";
+import { useDocumentMeta } from "../hooks/useDocumentMeta";
 
 export default function ContactPage() {
   const shouldReduceMotion = useReducedMotion();
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [submitted, setSubmitted] = useState(false);
+  useDocumentMeta(
+    "Contact Eliteinova Tech Pvt Ltd | Chennai, India",
+    "Get in touch with Eliteinova Tech Pvt Ltd for custom web and mobile app development. Based in Vadapalani, Chennai — we respond within one business day."
+  );
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -29,6 +35,8 @@ export default function ContactPage() {
         title="Let's build something"
         highlight="great together."
         description="Tell us about your project and we'll get back to you within one business day."
+        image={heroCity}
+        imageAlt="City skyline view from below, representing our business district"
       />
 
       <div className="mx-auto grid max-w-[1400px] gap-10 px-6 pb-24 pt-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14 lg:px-10">
@@ -70,7 +78,7 @@ export default function ContactPage() {
           initial={shouldReduceMotion ? false : { opacity: 0, x: 24 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.7, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-2xl border border-white/10 bg-white/[0.035] p-6 shadow-2xl sm:p-8"
+          className="rounded-2xl border border-white/10 bg-white/[0.035] p-6 shadow-[0_24px_60px_-20px_rgba(99,102,241,0.25)] sm:p-8"
         >
           {submitted ? (
             <div className="flex flex-col items-start gap-3 py-6">

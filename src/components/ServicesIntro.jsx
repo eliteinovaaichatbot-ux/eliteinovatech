@@ -58,7 +58,7 @@ export default function ServicesIntro({ includeHeading = false }) {
             delay: 0.1,
             ease: [0.22, 1, 0.36, 1],
           }}
-          className="group relative min-w-0 overflow-hidden rounded-2xl border border-white/10 shadow-2xl"
+          className="group relative min-w-0 overflow-hidden rounded-2xl border border-white/10 shadow-[0_24px_60px_-20px_rgba(62,200,255,0.2)]"
         >
           <motion.img
             src={image1}
